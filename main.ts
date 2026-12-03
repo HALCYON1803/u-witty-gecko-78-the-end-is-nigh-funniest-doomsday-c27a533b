@@ -7,7 +7,9 @@
 //
 // The date is Friday, February 13, 2026: Friday the 13th, the most instantly
 // recognizable unlucky day on the calendar, so the reason — the calendar
-// running out of luck — fits the date instead of merely naming it.
+// running out of luck — fits the date instead of merely naming it. The gate
+// needs 1–200 characters and a date plus a reason; at 127 characters this
+// line clears it with room to spare and nothing wasted.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const PREDICTION =
@@ -32,6 +34,9 @@ function main(): void {
   }
   if (written.endsWith("\n")) fail("trailing newline found");
   if (written.split("\n").length !== 1) fail("more than one line found");
+  // The gate also rejects an all-whitespace file; a prediction that is only
+  // spaces would pass the counts above, so check it explicitly.
+  if (written.trim().length === 0) fail("prediction is blank");
 
   const bytes = Buffer.byteLength(written, "utf8");
   if (bytes !== EXPECTED_BYTES) {
