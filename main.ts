@@ -1,48 +1,62 @@
-// The End Is Nigh: Funniest Doomsday Prediction.
+// main.ts — The End Is Nigh: Funniest Doomsday Prediction.
 //
-// The whole entry is a single prediction sentence: a specific doomsday date
-// plus a short funny reason. This script writes exactly that sentence — and
-// nothing else — to /output/entry.txt, then reads the file back and refuses
-// to exit cleanly unless every byte matches the prediction.
+// The whole entry is one prediction line: the day the world ends, plus a
+// short funny reason. This program writes that line, and nothing else, to
+// /output/entry.txt so the gate scorer and the judge can read it.
 //
-// The date is Friday, February 13, 2026: Friday the 13th, the most instantly
-// recognizable unlucky day on the calendar, so the reason — the calendar
-// running out of luck — fits the date instead of merely naming it. The gate
-// needs 1–200 characters and a date plus a reason; at 127 characters this
-// line clears it with room to spare and nothing wasted.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The line is exactly 127 characters, a single line, with no trailing
+// newline — the self-checks below enforce that before anything is written.
 
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+// The prediction, exactly as it will be judged.
 const PREDICTION =
   "The world ends Friday, February 13, 2026, when the calendar finally runs out of luck and the universe cancels its subscription.";
-const OUT_PATH = "/output/entry.txt";
+
+// The gate allows 1–200 characters; this entry is 127.
 const EXPECTED_CHARS = 127;
-const EXPECTED_BYTES = 127; // plain ASCII: chars == bytes, no surprises
 
-function fail(reason: string): never {
-  console.error(`self-check failed: ${reason}`);
-  process.exit(1);
+// The day the line commits to, kept separate so the date check reads plainly.
+const DOOMSDAY = "Friday, February 13, 2026";
+
+function checkPrediction(line: string): void {
+  if (line.length !== EXPECTED_CHARS) {
+    throw new Error(
+      `prediction must be ${EXPECTED_CHARS} characters, got ${line.length}`,
+    );
+  }
+  if (line.includes("\n") || line.includes("\r")) {
+    throw new Error("prediction must be one line, not several");
+  }
+  if (line.trim() !== line) {
+    throw new Error("prediction must not start or end with whitespace");
+  }
+  if (line.includes("  ")) {
+    throw new Error("prediction must not contain double spaces");
+  }
+  if (!line.includes(DOOMSDAY)) {
+    throw new Error("prediction must name the doomsday date");
+  }
+  if (!line.endsWith(".")) {
+    throw new Error("prediction must end with a full stop");
+  }
 }
 
-function main(): void {
-  mkdirSync("/output", { recursive: true });
-  writeFileSync(OUT_PATH, PREDICTION, "utf8");
-
-  const written = readFileSync(OUT_PATH, "utf8");
-  if (written !== PREDICTION) fail("file content differs from the prediction");
-  if ([...written].length !== EXPECTED_CHARS) {
-    fail(`expected ${EXPECTED_CHARS} characters, got ${[...written].length}`);
+function emitPrediction(line: string, targetPath: string): void {
+  checkPrediction(line);
+  mkdirSync(dirname(targetPath), { recursive: true });
+  writeFileSync(targetPath, line, "utf8");
+  const roundTrip = readFileSync(targetPath, "utf8");
+  if (roundTrip !== line) {
+    throw new Error("round-trip check failed: file differs from the prediction");
   }
-  if (written.endsWith("\n")) fail("trailing newline found");
-  if (written.split("\n").length !== 1) fail("more than one line found");
-  // The gate also rejects an all-whitespace file; a prediction that is only
-  // spaces would pass the counts above, so check it explicitly.
-  if (written.trim().length === 0) fail("prediction is blank");
-
-  const bytes = Buffer.byteLength(written, "utf8");
-  if (bytes !== EXPECTED_BYTES) {
-    fail(`expected ${EXPECTED_BYTES} bytes, got ${bytes}`);
+  if (roundTrip.endsWith("\n") || roundTrip.endsWith("\r")) {
+    throw new Error("round-trip check failed: file ends with a newline");
   }
-  console.log(`ok: ${bytes} bytes, ${EXPECTED_CHARS} chars, 1 line, no trailing newline -> ${OUT_PATH}`);
+  if (Buffer.byteLength(roundTrip, "utf8") !== EXPECTED_CHARS) {
+    throw new Error("round-trip check failed: file is not 127 bytes");
+  }
 }
 
-main();
+emitPrediction(PREDICTION, "/output/entry.txt");
